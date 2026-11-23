@@ -8,10 +8,11 @@ import {
 } from '../lifecycle/updater-state'
 import { isTeamUpdatesDisabled, type TeamUpdatePolicy } from '../releases/updater-release-policy'
 import { UpdaterBuildSelection } from '../releases/updater-build-selection'
+import { PERSONAL_BUILD_NO_UPDATES } from '../personal-build-updates'
 
 export abstract class UpdaterNudge extends UpdaterBuildSelection {
   protected async checkForUpdateNudge(): Promise<void> {
-    if (!app.isPackaged) {
+    if (!app.isPackaged || PERSONAL_BUILD_NO_UPDATES) {
       return
     }
     if (this.nudgeCheckInFlight) {

@@ -19,6 +19,7 @@ import { UpdaterMenuChecks } from '../lifecycle/updater-menu-checks'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import { UpdaterCodedError, updaterErrorMessage } from '../lifecycle/updater-coded-error'
 import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
+import { PERSONAL_BUILD_NO_UPDATES } from '../personal-build-updates'
 
 function profileStateRollbackError(targetVersion: string): UpdaterCodedError | null {
   return predatesSqliteProfileStorage(app.getVersion(), targetVersion)
@@ -94,12 +95,15 @@ export abstract class UpdaterBuildSelection extends UpdaterMenuChecks {
     channel: ReleaseChannel,
     options?: ReleaseBuildListOptions
   ): Promise<ReleaseBuild[]> {
+    if (PERSONAL_BUILD_NO_UPDATES) {
+      return []
+    }
     return this.releaseBuildCache.list(channel, options)
   }
 
   /** Pin any published channel/tag, including deliberate downgrades that keep the daemon protocol. */
   protected async checkForPinnedBuild(channel: ReleaseChannel, tag: string): Promise<void> {
-    if (!app.isPackaged) {
+    if (!app.isPackaged || PERSONAL_BUILD_NO_UPDATES) {
       this.sendStatus({ state: 'not-available', userInitiated: true })
       return
     }
