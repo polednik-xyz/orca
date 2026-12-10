@@ -4,7 +4,11 @@ import {
   PairingGetEndpointsResultSchema,
   type MobileRelayEndpoint
 } from '../../../../shared/remote-runtime/relay/mobile-relay-credential-contract'
-import { resolveRuntimeRelayEndpoint, RuntimeRelayResolveError } from './runtime-relay-director'
+import {
+  RelayDirectorHttpError,
+  resolveRelayEndpoint
+} from '../../../../shared/remote-runtime/relay/client/relay-director-resolve'
+import { getMainHttpClient } from '../../../network/http-client'
 import {
   openRuntimeRelayLink,
   type RuntimeRelayConnectUrl,
@@ -54,12 +58,16 @@ export async function openRelayBridgeUpstream(
       return describeRelayFailure(close)
     }
     try {
-      const resolved = await resolveRuntimeRelayEndpoint(endpoint, route.credential.token)
+      const resolved = await resolveRelayEndpoint({
+        relay: endpoint,
+        resumeToken: route.credential.token,
+        fetchImpl: (url, init) => getMainHttpClient().fetch(url, init)
+      })
       endpoint = resolved
       target.writeRoute((current) => ({ ...current, endpoint: resolved }))
     } catch (error) {
       // Why: a cell answers an unknown or revoked resume token with WRONG_CELL; only the director names it.
-      if (error instanceof RuntimeRelayResolveError && error.status === 401) {
+      if (error instanceof RelayDirectorHttpError && error.status === 401) {
         return {
           ok: false,
           unauthorized: true,

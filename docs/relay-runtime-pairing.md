@@ -58,6 +58,19 @@ A port of stablyai/orca#25492 onto the current main structure. It lets a desktop
   - Why: revoking a grant opens `orchestration.db` lazily. On Windows, that file locks the vitest userData folder (EBUSY on cleanup).
   - This also happens on main and is not caused by this port.
 
+## How it sits on upstream's structure
+
+Synced with upstream main in December 2026. Upstream had meanwhile added its own dev-build-only Relay pairing for desktops behind `ORCA_TEST_RUNTIME_RELAY_PAIRING` (Relay-only `orca-relay:` endpoints, an in-memory credential, one link). The port reuses its pieces and keeps its own direct-first route:
+
+- **Host admission is upstream's.** `isRelayClientDevice`, `setRelayDeviceBinding`, the demand ledger and `relayCredentialSelf` (the caller scope for `pairing.getEndpoints` / `pairing.provisionRelay`) all key off `isRelayRuntimeDevice` (`runtime-relay-endpoint.ts`): a runtime grant that holds a Relay binding. Upstream gated this on the test switch; here it is shipped, because only "Any network" and `serve --relay` bind a runtime grant.
+  - A runtime grant without a binding is now refused at the caller scope, and `DesktopRelayService` answers it `mobile_device_not_found` (before: `relay: null`).
+- **One invite mint.** `mintRuntimeRelayInvite` (`pairing/runtime-relay-invite.ts`) mints, binds and, on a failed bind, queues the cloud revoke. Upstream's `withTestRelayInvite` and our `createRuntimeRelayPairingOffer` both call it. The mobile "Anywhere" flow uses upstream's own `mintAutomaticMobilePairingOffer` again.
+- **Unpair is upstream's.** Revoking any device with a Relay binding queues its cloud revoke (`RuntimeRpcMobileDevices`), so the port's own copy was dropped.
+- **Client reuse.** The Relay credential install uses upstream's `installRelayResumeCredential`, the cell lookup uses `resolveRelayEndpoint` (with the front-door fallback and Retry-After), and the connect URL uses `relayConnectWebSocketUrl`. Our `runtime-relay-director.ts` was removed.
+- **Kept ours: the Relay link and the bridge.** Upstream's `RelayE2eeLink` does the same handshake but has no director "moved" result, no ping, and no `unauthorized`/identity close kinds, which the bridge's fallback and revoke signals depend on. Consolidating is left for when upstream ships runtime Relay pairing.
+- **The bridge sits below upstream's dial sites.** `getRuntimeEnvironmentDialConnection` now also covers upstream's observe-only calls and the orchestration `readyOnly` check. `openRelayHostLink` stays a no-op for bridged servers, since their endpoint is `ws://relay.orca.invalid/...`, not `orca-relay:`. The socket connector moved with upstream's split transports into `remote-runtime-request-own-socket.ts`, `remote-runtime-request-websocket.ts` and `remote-runtime-subscription-dial.ts` (`connectRemoteRuntimeSocket`).
+- **Paired desktops that sign in by device key** (shared agents) never get a bridge; only token pairings have a Relay route.
+
 ## Tests ported
 
 All of these guard security or protocol invariants:

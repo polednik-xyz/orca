@@ -1,5 +1,5 @@
 import type { Duplex } from 'node:stream'
-import type { ClientOptions } from 'ws'
+import WebSocket, { type ClientOptions } from 'ws'
 
 type RemoteRuntimeSocketConnector = () => Duplex
 
@@ -35,4 +35,9 @@ export function withRemoteRuntimeSocketConnector<TOptions extends ClientOptions>
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: ws hands this to http.request, which only reads and writes bytes on the returned stream; any Duplex works.
     createConnection: connector as unknown as NonNullable<ClientOptions['createConnection']>
   }
+}
+
+/** A remote-runtime client socket, through the endpoint's registered connector when it has one. */
+export function connectRemoteRuntimeSocket(endpoint: string, options: ClientOptions): WebSocket {
+  return new WebSocket(endpoint, withRemoteRuntimeSocketConnector(endpoint, options))
 }

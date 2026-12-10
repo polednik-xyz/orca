@@ -29,7 +29,8 @@ export function getRuntimeEnvironmentDialConnection(
     ...environment,
     hostPublicKeyB64: connection.hostPublicKeyB64
   })
-  if (!readRuntimeRelayRoute(userDataPath, binding)) {
+  // Relay routes are installed only for token pairings; a key-signed share host has its own link.
+  if (connection.credential.kind !== 'token' || !readRuntimeRelayRoute(userDataPath, binding)) {
     disposeRuntimeEnvironmentRelayBridge(environment.id)
     return connection
   }

@@ -1,14 +1,9 @@
-import { RemoteRuntimeClientError } from '../../../../shared/remote-runtime/remote-runtime-client-error'
 import { throwIfSignalAborted } from '../../../../shared/concurrency/abort-signal-reason'
-import {
-  type RuntimeEnvironmentSetupFailure,
-  runtimeEnvironmentSetupFailure
-} from '../../../../shared/remote-runtime/host-catalog/runtime-environment-subscription-setup'
-import { assertCrewSourceCurrent } from '../subscriptions/runtime-environment-subscription-setup'
+import { RemoteRuntimeClientError } from '../../../../shared/remote-runtime/remote-runtime-client-error'
 import { getPreferredPairedRuntimeConnection } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { openRelayHostLink } from '../connections/runtime-environment-relay-host-link'
 import { desktopRuntimeClientCapabilities } from '../connections/runtime-environment-shared-control-policy'
 import { ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES } from '../../../../shared/remote-runtime/protocol/electron-remote-runtime-client-capabilities'
-import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import {
   resolveManagedRuntimeEnvironment,
   type ManagedRuntimeCallPreparation
@@ -22,10 +17,15 @@ import { decodeRuntimeEnvironmentSubscriptionEvents } from '../subscriptions/run
 import { runtimeCallQueuePool } from './runtime-environment-call-queue'
 import { isTimedPRRead } from '../../../../shared/remote-runtime/rpc/runtime-rpc-call-queue'
 import { enqueueRuntimeSubscription } from '../../../../shared/remote-runtime/rpc/runtime-rpc-subscription-queue'
+import { CLAIM_LEGACY_JOURNAL_RETIREMENT } from '../../../../shared/remote-runtime/protocol/legacy-journal-retirement-relay'
+import { isTelemetryEnabled } from '../../../telemetry/client'
+import { observeRemoteLegacyJournalRetirement } from '../subscriptions/remote-legacy-journal-retirement'
 import {
+  executeSupportRoutedCall,
   shouldRouteSubscriptionBySupport,
   subscribeSupportRoutedRuntimeEnvironment
 } from './runtime-environment-support-routing'
+import { prepareSharedHostOutboundParams } from '../shared-host-folder-scope'
 import { getRuntimeEnvironmentDialConnection } from '../relay-route/runtime-relay-route'
 
 const DEFAULT_REMOTE_RUNTIME_TIMEOUT_MS = 15_000
@@ -55,11 +55,52 @@ export async function subscribeRuntimeEnvironment(
   isCurrent: () => boolean = () => true,
   signal?: AbortSignal,
   preparation?: ManagedRuntimeCallPreparation,
-  crewAttempt?: {
-    assertCurrent: () => Promise<void>
-    observeFailure: (failure: RuntimeEnvironmentSetupFailure) => void
-  }
+  /** Relays the stream to the paired machine's own WSL host (relayed-wsl-host-calls.ts). */
+  executionHost?: `runtime:${string}`
 ): Promise<RemoteRuntimeTransportSubscription> {
+  const rawParams = prepareSharedHostOutboundParams(selector, method, params)
+  const environment = await resolveManagedRuntimeEnvironment(
+    userDataPath,
+    selector,
+    preparation,
+    method,
+    signal
+  )
+  throwIfSignalAborted(signal)
+  // Loaded only for a relayed stream: every other stream keeps this module's import graph as it was.
+  const relayed = executionHost ? await import('../relayed-wsl/relayed-wsl-host-calls') : null
+  const refusal = relayed?.relayedWslHostRefusal(environment.id) ?? null
+  if (refusal) {
+    throw new RemoteRuntimeClientError(refusal.code, refusal.message)
+  }
+  const retirement =
+    method === 'runtime.clientEvents.subscribe' && !executionHost
+      ? observeRemoteLegacyJournalRetirement(async (runtimeId, params) => {
+          const response = await executeSupportRoutedCall({
+            userDataPath,
+            environment,
+            method: CLAIM_LEGACY_JOURNAL_RETIREMENT,
+            params,
+            timeoutMs: DEFAULT_REMOTE_RUNTIME_TIMEOUT_MS,
+            expectedRuntimeId: runtimeId,
+            expectedPairingRevision: environment.pairingRevision,
+            idlePassive: true,
+            recordUsage: false,
+            signal,
+            prepareGuard: params.result
+              ? undefined
+              : async () => () => {
+                  if (!isCurrent() || (!params.notAccepting && !isTelemetryEnabled())) {
+                    throw new Error('Telemetry consent unavailable')
+                  }
+                }
+          })
+          if (!response.ok) {
+            throw new Error(response.error.code)
+          }
+          return response.result
+        }, isCurrent)
+      : undefined
   let completeTimed = (): void => {}
   const callbacks = {
     onEvent: decodeRuntimeEnvironmentSubscriptionEvents(
@@ -70,28 +111,24 @@ export async function subscribeRuntimeEnvironment(
         }
         rawCallbacks.onEvent(event)
       },
-      isCurrent
+      isCurrent,
+      retirement?.available
     ),
     onClose: () => {
+      retirement?.close()
       completeTimed()
       rawCallbacks.onClose()
     }
   }
-  await crewAttempt?.assertCurrent()
-  const environment = crewAttempt
-    ? await resolveEnvironment(userDataPath, selector)
-    : await resolveManagedRuntimeEnvironment(userDataPath, selector, preparation, method, signal)
-  await crewAttempt?.assertCurrent()
-  throwIfSignalAborted(signal)
-  if (crewAttempt) {
-    assertCrewSourceCurrent(userDataPath, environment)
-  }
   const pairedConnection = getRuntimeEnvironmentDialConnection(userDataPath, environment)
+  openRelayHostLink(environment.id, pairedConnection)
+  // Hints name the paired address, never the in-process Relay bridge.
   const hintEndpoint = getPreferredPairedRuntimeConnection(environment).endpoint
   const effectiveTimeoutMs = timeoutMs ?? DEFAULT_REMOTE_RUNTIME_TIMEOUT_MS
   let markedUsed = false
   const markUsedOnce = (runtimeId: string): void => {
-    if (markedUsed || !isCurrent()) {
+    // A relayed stream's answers carry its WSL host's runtime, never the paired machine's.
+    if (markedUsed || !isCurrent() || executionHost) {
       return
     }
     markedUsed = true
@@ -99,16 +136,6 @@ export async function subscribeRuntimeEnvironment(
   }
   const callbacksWithMarkUsed = {
     onResponse: (response: Rpc.RuntimeRpcResponse<unknown>) => {
-      if (
-        crewAttempt &&
-        response._meta?.runtimeId != null &&
-        response._meta.runtimeId !== environment.runtimeId
-      ) {
-        throw new RemoteRuntimeClientError(
-          'runtime_environment_changed',
-          'Runtime environment identity changed; refresh and try again'
-        )
-      }
       if (response.ok === true) {
         markUsedOnce(response._meta.runtimeId)
       }
@@ -130,22 +157,37 @@ export async function subscribeRuntimeEnvironment(
   // Initial connection failures reject; midstream errors use onError above.
   const connect = async (): Promise<RemoteRuntimeTransportSubscription> => {
     try {
+      if (relayed && executionHost) {
+        return await relayed.subscribeRelayedWslHost(
+          pairedConnection,
+          environment.id,
+          executionHost,
+          {
+            method,
+            params: rawParams,
+            timeoutMs: effectiveTimeoutMs,
+            callbacks: callbacksWithMarkUsed,
+            idlePassive: preparation?.background,
+            signal
+          }
+        )
+      }
       if (shouldRouteSubscriptionBySupport(method)) {
         return await subscribeSupportRoutedRuntimeEnvironment({
           userDataPath,
           environment,
           method,
-          params,
+          params: rawParams,
           timeoutMs: effectiveTimeoutMs,
           callbacks,
           isCurrent,
           signal
         })
       }
-      const subscription = await subscribeRemoteRuntimeTransport(
+      return await subscribeRemoteRuntimeTransport(
         pairedConnection,
         method,
-        params,
+        rawParams,
         effectiveTimeoutMs,
         callbacksWithMarkUsed,
         {
@@ -158,34 +200,33 @@ export async function subscribeRuntimeEnvironment(
           signal
         }
       )
-      if (crewAttempt) {
-        try {
-          throwIfSignalAborted(signal)
-          await crewAttempt.assertCurrent()
-          throwIfSignalAborted(signal)
-          assertCrewSourceCurrent(userDataPath, environment)
-        } catch (error) {
-          subscription.close()
-          throw error
-        }
-      }
-      return subscription
     } catch (error) {
       if (error instanceof Error && error.name !== 'AbortError') {
         error.message = withRuntimeUnreachableHint(environment, error.message, hintEndpoint)
       }
-      crewAttempt?.observeFailure(runtimeEnvironmentSetupFailure(error, 'subscription'))
       throw error
     }
   }
-  if (!isTimedPRRead(method, params)) {
-    return connect()
+  if (!isTimedPRRead(method, rawParams)) {
+    const subscription = await connect().catch((error: unknown) => {
+      retirement?.close()
+      throw error
+    })
+    return retirement
+      ? {
+          ...subscription,
+          close: () => {
+            retirement.close()
+            subscription.close()
+          }
+        }
+      : subscription
   }
   const subscription = await enqueueRuntimeSubscription(
     runtimeCallQueuePool,
     environment.id,
     method,
-    params,
+    rawParams,
     (complete) => {
       completeTimed = complete
       return connect()

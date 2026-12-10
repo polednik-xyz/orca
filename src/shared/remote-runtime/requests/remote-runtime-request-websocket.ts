@@ -1,5 +1,5 @@
 import WebSocket from 'ws'
-import { withRemoteRuntimeSocketConnector } from '../remote-runtime-socket-connector'
+import { connectRemoteRuntimeSocket } from '../remote-runtime-socket-connector'
 import type { PairedRuntimeConnection } from '../pairing/paired-runtime-connection'
 import type { PairedE2EEClientHandshake } from '../e2ee/paired-e2ee-client-handshake'
 import { createRemoteRuntimeClientHandshake } from '../remote-runtime-client-framing'
@@ -10,6 +10,7 @@ import {
 } from '../remote-runtime-connect-bound'
 import { REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES } from '../remote-runtime-memory-limits'
 import { remoteRuntimeUnavailableError } from './remote-runtime-request-frames'
+import { relayOnlyEndpointRefusal } from '../pairing/runtime-relay-endpoint'
 import { readSealedFrame, type RemoteRuntimeSealedFrame } from '../remote-runtime-sealed-frame'
 
 export type RemoteRuntimeWebSocket = {
@@ -93,6 +94,10 @@ function createSocket(
 ):
   | { ok: true; ws: WebSocket; handshake: PairedE2EEClientHandshake }
   | { ok: false; error: RemoteRuntimeClientError } {
+  const relayOnly = relayOnlyEndpointRefusal(connection.endpoint)
+  if (relayOnly) {
+    return { ok: false, error: relayOnly }
+  }
   let handshake: PairedE2EEClientHandshake
   try {
     handshake = createRemoteRuntimeClientHandshake(connection.hostPublicKeyB64)
@@ -110,14 +115,11 @@ function createSocket(
     return {
       ok: true,
       // Why: no runtime frame exceeds this, so a larger one is a broken peer, not a payload to buffer.
-      ws: new WebSocket(
+      ws: connectRemoteRuntimeSocket(
         connection.endpoint,
-        withRemoteRuntimeSocketConnector(
-          connection.endpoint,
-          remoteRuntimeConnectOptions(
-            { maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES },
-            connectTimeoutMs
-          )
+        remoteRuntimeConnectOptions(
+          { maxPayload: REMOTE_RUNTIME_MAX_WEBSOCKET_FRAME_BYTES },
+          connectTimeoutMs
         )
       ),
       handshake

@@ -15,6 +15,7 @@ import {
   readSealedFrame
 } from '../../../../shared/remote-runtime/remote-runtime-sealed-frame'
 import { parseRemoteRuntimeJsonText } from '../../../../shared/remote-runtime/requests/remote-runtime-request-frames'
+import { relayConnectWebSocketUrl } from '../../../../shared/remote-runtime/relay/client/relay-connect-url'
 
 const RELAY_LINK_HANDSHAKE_TIMEOUT_MS = 15_000
 
@@ -48,14 +49,6 @@ export type RuntimeRelayLink = {
 }
 
 export type RuntimeRelayConnectUrl = (baseUrl: string, relayHostId: string) => string
-
-/** The relay's client connect socket for `relayHostId`, on a cell or on the director. */
-export function relayConnectWebSocketUrl(baseUrl: string, relayHostId: string): string {
-  const url = new URL(baseUrl)
-  url.protocol = 'wss:'
-  url.pathname = `/v1/connect/${encodeURIComponent(relayHostId)}`
-  return url.toString()
-}
 
 type LinkState = 'connecting' | 'awaiting_hello' | 'awaiting_ready' | 'awaiting_auth' | 'ready'
 

@@ -1,10 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { NODE_PAIRED_E2EE_PRIMITIVES } from '../../../../shared/remote-runtime/e2ee/node/paired-e2ee-node-primitives'
 import { MOBILE_RELAY_CLOSE_CODE } from '../../../../shared/remote-runtime/relay/mobile-relay-close-codes'
-import {
-  DeviceCredentialInstalledSchema,
-  PairingGetEndpointsResultSchema
-} from '../../../../shared/remote-runtime/relay/mobile-relay-credential-contract'
+import { installRelayResumeCredential } from '../../../../shared/remote-runtime/relay/client/relay-resume-credential'
 import type {
   PairingOffer,
   PairingRelay
@@ -114,36 +111,35 @@ async function installRelayCredential(
     return verified
   }
   const token = randomBytes(32).toString('base64url')
-  const reqId = `install-${randomUUID()}`
-  const installReply = await rpc.request('pairing.provisionRelay', {
-    reqId,
-    newResumeTokenHash: hashRuntimeRelayCredential(token)
-  })
-  if (!installReply.ok) {
+  let installed: Awaited<ReturnType<typeof installRelayResumeCredential>>
+  try {
+    // Only the host's committed install record proves the cloud now accepts this token.
+    installed = await installRelayResumeCredential(
+      {
+        sendRequest: async (method, params) => {
+          const response = await rpc.request(method, params)
+          // A failure's _meta may name no runtime; the install reads only ok, result and error.
+          return response.ok ? response : { id: response.id, ok: false, error: response.error }
+        }
+      },
+      { token, hash: hashRuntimeRelayCredential(token), reqId: `install-${randomUUID()}` }
+    )
+  } catch (error) {
     return failure(
       'connection-interrupted',
-      `The Orca server did not issue an Orca Relay credential (${installReply.error.code}).`
+      `Orca Relay did not confirm the new credential (${error instanceof Error ? error.message : String(error)}).`
     )
-  }
-  const installed = DeviceCredentialInstalledSchema.parse(installReply.result)
-  const endpointsReply = await rpc.request('pairing.getEndpoints', { installReqId: reqId })
-  const endpoints = endpointsReply.ok
-    ? PairingGetEndpointsResultSchema.parse(endpointsReply.result)
-    : null
-  // Why: only the committed install record proves the cloud now accepts this token.
-  if (
-    endpoints?.installStatus?.state !== 'committed' ||
-    endpoints.installStatus.result.reqId !== reqId ||
-    !endpoints.relay
-  ) {
-    return failure('connection-interrupted', 'Orca Relay did not confirm the new credential.')
   }
   return {
     ok: true,
     runtimeStatus: verified.runtimeStatus,
     route: {
-      endpoint: endpoints.relay,
-      credential: { token, version: installed.currentVersion, expiresAt: installed.resumeExpiresAt }
+      endpoint: installed.relay,
+      credential: {
+        token,
+        version: installed.installed.currentVersion,
+        expiresAt: installed.installed.resumeExpiresAt
+      }
     }
   }
 }

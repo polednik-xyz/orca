@@ -1,3 +1,4 @@
+import type { PairedRuntimeConnection } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { resolveEnvironment } from '../../../../shared/remote-runtime/host-store/runtime-environment-store'
 import type { KnownRuntimeEnvironment } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { RuntimeHostStatusOwner } from '../../../../shared/remote-runtime/host-status/runtime-host-status-owner'
@@ -6,6 +7,7 @@ import { runtimeEnvironmentConnectionPairingKey as getPairingKey } from '../conn
 import { createRuntimeEnvironmentStatusOwner } from './runtime-environment-status-owner'
 import { isRuntimeEnvironmentManuallyDisconnected } from '../connectivity/runtime-environment-manual-disconnect'
 import type * as Transports from '../connections/runtime-environment-request-connections'
+import { noteRuntimeEnvironmentTransportPublished } from '../connections/runtime-environment-transport-publication'
 import {
   getRuntimeEnvironmentDialConnection,
   withRuntimeEnvironmentRoute
@@ -19,7 +21,13 @@ type RegistryTransports = Pick<
   | 'ensureRemoteRuntimeSharedControlConnection'
   | 'reconnectRemoteRuntimeSharedControlConnection'
   | 'pauseRemoteRuntimeSharedControlRetry'
->
+> & {
+  noteRemoteRuntimeHostCapabilities: (
+    environmentId: string,
+    pairedConnection: PairedRuntimeConnection,
+    hostCapabilities: readonly string[] | undefined
+  ) => void
+}
 
 export function createRuntimeEnvironmentStatusOwnerRegistry({
   closeRemoteRuntimeRequestConnection,
@@ -27,7 +35,8 @@ export function createRuntimeEnvironmentStatusOwnerRegistry({
   sendRemoteRuntimeSharedControlRequest,
   ensureRemoteRuntimeSharedControlConnection,
   reconnectRemoteRuntimeSharedControlConnection,
-  pauseRemoteRuntimeSharedControlRetry
+  pauseRemoteRuntimeSharedControlRetry,
+  noteRemoteRuntimeHostCapabilities
 }: RegistryTransports) {
   const statusOwners = new Map<string, { key: string; owner: RuntimeHostStatusOwner }>()
   async function getRuntimeEnvironmentStatusOwner(
@@ -67,10 +76,13 @@ export function createRuntimeEnvironmentStatusOwnerRegistry({
           ensureRemoteRuntimeSharedControlConnection(environment.id, pairedConnection)
           reconnectRemoteRuntimeSharedControlConnection(environment.id)
         },
-        pause: () => pauseRemoteRuntimeSharedControlRetry(environment.id)
+        pause: () => pauseRemoteRuntimeSharedControlRetry(environment.id),
+        noteHostCapabilities: (capabilities) =>
+          noteRemoteRuntimeHostCapabilities(environment.id, pairedConnection, capabilities)
       })
       cached = { key, owner }
       statusOwners.set(environment.id, cached)
+      noteRuntimeEnvironmentTransportPublished(environment.id)
       if (isRuntimeEnvironmentManuallyDisconnected(environment.id)) {
         owner.dispose()
       }
@@ -98,6 +110,10 @@ export function createRuntimeEnvironmentStatusOwnerRegistry({
   ): RuntimeHostStatusOwner | undefined {
     return statusOwners.get(environmentId)?.owner
   }
+  function listRuntimeEnvironmentStatusOwnerIds(): Iterable<string> {
+    return statusOwners.keys()
+  }
+
   function retireRuntimeEnvironmentStatusOwner(environmentId: string): void {
     const status = statusOwners.get(environmentId)
     statusOwners.delete(environmentId)
@@ -111,6 +127,7 @@ export function createRuntimeEnvironmentStatusOwnerRegistry({
     getRuntimeEnvironmentStatusSnapshot,
     getRuntimeEnvironmentStatusSnapshots,
     getOwnedRuntimeEnvironmentStatusOwner,
+    listRuntimeEnvironmentStatusOwnerIds,
     retireRuntimeEnvironmentStatusOwner
   }
 }
