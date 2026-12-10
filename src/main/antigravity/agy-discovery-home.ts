@@ -20,6 +20,7 @@ import {
   waitForAntigravityCredentialSwitchSettlement
 } from './native-file-credential-switch-wait'
 import { reconcileAbandonedAntigravityCredentialSwitch } from './native-file-credentials'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 // A crashed host's stdio child can briefly outlive it while its supervisor drains.
 const CRASH_GRACE_MS = 5 * 60_000
@@ -123,7 +124,9 @@ export async function agyDiscoveryHomeArgs(
     await copyFile(join(from, 'settings.json'), join(target, 'settings.json')).catch(ignoreMissing)
     await shareAntigravityInstallationId(from, target)
     const tokenSource = join(from, 'antigravity-oauth-token')
-    await copyFile(tokenSource, join(target, 'antigravity-oauth-token')).catch(async (error) => {
+    // Personal build: discovery uses agy's own keyring login, never a copy of its token file.
+    const copyLogin = PERSONAL_BUILD_NO_AGY_CREDENTIALS ? async () => {} : copyFile
+    await copyLogin(tokenSource, join(target, 'antigravity-oauth-token')).catch(async (error) => {
       if (isMissing(error) && appData === 'antigravity-cli' && process.platform !== 'win32') {
         const settlement = await waitForAntigravityCredentialSwitchSettlement(tokenSource)
         if (settlement === 'pending') {

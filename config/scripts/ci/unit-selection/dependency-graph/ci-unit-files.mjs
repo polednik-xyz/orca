@@ -17,6 +17,7 @@ export const UNIT_SETUP_FILES = [
   'config/scripts/test-runtime/environment/vitest-real-agent-home-write-guard.ts',
   'config/scripts/test-runtime/environment/vitest-real-agent-cli-guard.ts',
   'config/scripts/test-runtime/environment/vitest-bun-node-builtins.ts',
+  'config/scripts/test-runtime/environment/vitest-personal-build-flags.ts',
   'config/scripts/test-runtime/dom/vitest-dom-setup.ts',
   'config/scripts/test-runtime/environment/vitest-host-ports-setup.ts',
   'config/scripts/test-runtime/environment/vitest-caller-identity-env-setup.ts',

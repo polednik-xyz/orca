@@ -14,6 +14,7 @@ import {
   waitForAntigravityCredentialSwitchSettlement
 } from './native-file-credential-switch-wait'
 import { reconcileAbandonedAntigravityCredentialSwitch } from './native-file-credentials'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 const TOKEN_FILE = 'antigravity-oauth-token'
 const TEMP = new RegExp(`^${TOKEN_FILE}\\..+\\.tmp$`)
@@ -69,6 +70,13 @@ export async function copyAgyLoginIntoAppDataDir(
   userHome: string,
   google: boolean
 ): Promise<boolean | 'pending'> {
+  // Never copies agy's login; drops any copy an earlier build left.
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS) {
+    return removeAgyLoginFromAppDataDir(folder).then(
+      () => true,
+      () => false
+    )
+  }
   const file = join(folder, TOKEN_FILE)
   const target = join(userHome, '.gemini', 'antigravity-cli', TOKEN_FILE)
   let recoveredFromSwitch = false

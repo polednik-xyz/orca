@@ -18,6 +18,7 @@ import {
   readAntigravityLinuxCredential
 } from './native-linux-credentials'
 import { hasAntigravityWindowsCredential } from './native-windows-credentials'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 /** `locked`: the keyring can't be read without unlocking it, or Orca can't tell, so asking agy
  *  could prompt. `keyring-tool-missing`: Linux Secret Service is unlocked, `secret-tool` is absent,
@@ -51,6 +52,10 @@ export async function agyCredentialPresence(
   } = options
   if (signal?.aborted) {
     return 'locked'
+  }
+  // agy's own ACP readiness probe says whether it is signed in.
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS) {
+    return 'present'
   }
   // After a keyring timeout agy may use either store, so the ACP readiness probe decides.
   if (trustKeyringFallbackMarker && (await exists(antigravityKeyringFallbackMarker(homePath)))) {

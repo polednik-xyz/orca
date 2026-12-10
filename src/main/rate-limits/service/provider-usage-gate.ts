@@ -11,6 +11,7 @@ import type {
   ProviderUsagePolicyResolver,
   ZcodePlanResolvedConfig
 } from './service-types'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 export const GATED_PROVIDER_STATE_SLOTS: readonly (readonly [
   GatedUsageProvider,
@@ -81,7 +82,10 @@ export class ProviderUsageGate {
     hasPairedViewer: boolean,
     nativeChatPreview?: ProviderUsagePolicyContext['nativeChatPreview']
   ): ProviderUsagePolicy {
-    if (provider === 'muse' && this.hasDisabledMuseOverride()) {
+    if (
+      (provider === 'muse' && this.hasDisabledMuseOverride()) ||
+      (provider === 'antigravity' && PERSONAL_BUILD_NO_AGY_CREDENTIALS)
+    ) {
       return 'disabled'
     }
     return (

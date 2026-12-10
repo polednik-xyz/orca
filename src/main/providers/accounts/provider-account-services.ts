@@ -1,5 +1,9 @@
 // Keep Electron imports out: both desktop and orcad bundle these account services.
-import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/native-account-host'
+import {
+  removeAntigravityAccountVaults,
+  setAntigravityAccountSwitchingEnabled
+} from '../../antigravity/native-account-host'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import type { Store } from '../../persistence/loading-store/store'
 import { RateLimitService } from '../../rate-limits/service/rate-limit-service'
@@ -50,6 +54,11 @@ export function createProviderAccountServices(
   rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
   rateLimits.setAccountUsageDeltasEnabled(accountSwitchingEnabled)
   setAntigravityAccountSwitchingEnabled(accountSwitchingEnabled)
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS) {
+    void removeAntigravityAccountVaults().catch((error: unknown) => {
+      console.warn('[accounts] Saved Antigravity accounts could not be removed:', error)
+    })
+  }
   const codexRuntimeHome = new CodexRuntimeHomeService(store)
   const codexAccounts = new CodexAccountService(
     store,

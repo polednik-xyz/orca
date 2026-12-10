@@ -5,6 +5,7 @@ import {
   readGoogleIdentityClaims,
   type AntigravityCredentialIdentity
 } from './native-credential-codec'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo'
 const REJECTED =
@@ -14,6 +15,9 @@ const UNCONFIRMED = 'Google did not confirm the signed-in Antigravity account; n
 export async function fetchGoogleIdentity(
   accessToken: string
 ): Promise<AntigravityCredentialIdentity> {
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS) {
+    throw new Error('Orca does not send Antigravity logins to Google in this build.')
+  }
   let response: Response
   try {
     response = await getMainHttpClient().fetch(USERINFO_URL, {

@@ -20,6 +20,7 @@ import { lastAntigravityAgySignedOut, noteAgyLoginChanged } from './antigravity-
 import { antigravityChatSignIn } from './antigravity-chat-account'
 import { forgetAntigravityHostAcpChecks } from './antigravity-host-acp'
 import { agentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 const UNSETTLED_MS = 1000
 
@@ -90,6 +91,9 @@ export async function readAgyLoginStoreSnapshot(
   store: AgyLoginStore,
   options?: { signal?: AbortSignal }
 ): Promise<AgyLoginStoreSnapshot> {
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS) {
+    return { contents: 'unreadable', grantId: null, readable: false, uncertain: false }
+  }
   if (store.keychain) {
     const revision = await readAntigravityMacOSCredentialRevision().catch(() => undefined)
     if (revision === undefined) {

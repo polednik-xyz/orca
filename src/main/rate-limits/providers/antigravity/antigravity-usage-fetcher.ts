@@ -54,6 +54,8 @@ import {
   buildMissingAntigravityReadingResult,
   stderrShowsInteractiveSignIn
 } from './antigravity-usage-error'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
+import { providerDisabledUsageSnapshot } from '../../service/disabled-usage-snapshot'
 
 // Unsupported /usage spends quota; latch each runtime for the process lifetime.
 const unsupportedUsageRuntimes = new Set<string>()
@@ -98,6 +100,9 @@ type AgyRun = (args: readonly string[], timeoutMs: number) => Promise<AgyResult>
 export async function fetchAntigravityRateLimits(
   options: FetchAntigravityRateLimitsOptions = {}
 ): Promise<ProviderRateLimits> {
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS) {
+    return providerDisabledUsageSnapshot('antigravity')
+  }
   let target = options.target ?? { runtime: 'host', wslDistro: null }
   let result: ProviderRateLimits
   try {

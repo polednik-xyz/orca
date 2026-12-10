@@ -21,6 +21,7 @@ import {
   projectAntigravityUsageLimits,
   stdoutShowsModelTurn
 } from './antigravity-usage-response'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 // AGY_CLI_FORCE_FILE_TOKEN_STORAGE is honored by agy starting in 1.5.16.
 export const ANTIGRAVITY_MIN_INACTIVE_USAGE_VERSION = '1.5.16'
@@ -145,7 +146,7 @@ export async function fetchInactiveAntigravityAccountUsage(
     now?: () => number
   } = {}
 ): Promise<InactiveAntigravityReadResult> {
-  if (runner.platform === 'win32' || options.signal?.aborted) {
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS || runner.platform === 'win32' || options.signal?.aborted) {
     return { kind: 'skipped' }
   }
   const runtimeKey = localAccountRuntimeTargetKey({ runtime: 'host', wslDistro: null })

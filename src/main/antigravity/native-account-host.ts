@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { AntigravityAccountTarget } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
@@ -16,6 +17,7 @@ import {
   type AntigravityLaunchRestore
 } from './native-account-service'
 import { antigravitySignInHoldsNativeLogin } from './antigravity-chat-sign-in'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 let service: AntigravityAccountService | null = null
 const wslServices = new Map<string, AntigravityAccountService>()
@@ -67,12 +69,45 @@ function notingSelection(store: AntigravityAccountStore): AntigravityAccountStor
 
 // A chat start reads the selection before any account work did.
 AGY_HOST_SELECTION.readWith(async () => {
-  if (await credentialFileExists(getAntigravityAccountVaultPath())) {
+  if (
+    !PERSONAL_BUILD_NO_AGY_CREDENTIALS &&
+    (await credentialFileExists(getAntigravityAccountVaultPath()))
+  ) {
     await (await getAntigravityAccountService({ runtime: 'host' })).readSelection()
   } else {
     AGY_HOST_SELECTION.note({ selectedAccountId: null, accounts: [] })
   }
 })
+
+const NO_AGY_CREDENTIALS = 'Saved Antigravity accounts are turned off in this build.'
+
+/** No saved accounts and no access to agy's login: launches find no selection and leave it be. */
+function credentialFreeService(): AntigravityAccountService {
+  service ??= new AntigravityAccountService(
+    { read: async () => ({ accounts: [], selectedAccountId: null }), write: async () => {} },
+    {
+      read: async () => null,
+      write: async () => {
+        throw new Error(NO_AGY_CREDENTIALS)
+      }
+    },
+    undefined,
+    async () => {
+      throw new Error(NO_AGY_CREDENTIALS)
+    }
+  )
+  return service
+}
+
+/** Deletes Orca's own copies of agy logins (saved accounts, usage homes); agy's store is untouched. */
+export async function removeAntigravityAccountVaults(): Promise<void> {
+  const userData = getAppEnvironment().getPath('userData')
+  await Promise.all(
+    ['antigravity-accounts', 'antigravity-usage'].map((folder) =>
+      rm(join(userData, folder), { recursive: true, force: true, maxRetries: 3 })
+    )
+  )
+}
 
 async function resolveWslAccountDistro(wslDistro: string | null | undefined): Promise<string> {
   if (process.platform !== 'win32') {
@@ -88,6 +123,9 @@ async function resolveWslAccountDistro(wslDistro: string | null | undefined): Pr
 export async function getAntigravityAccountService(
   target: AntigravityAccountTarget
 ): Promise<AntigravityAccountService> {
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS) {
+    return credentialFreeService()
+  }
   if (target.runtime === 'wsl') {
     const distro = await resolveWslAccountDistro(target.wslDistro)
     const key = distro.toLowerCase()
