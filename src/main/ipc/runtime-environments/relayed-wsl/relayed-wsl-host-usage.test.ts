@@ -12,7 +12,10 @@ vi.mock('../managed-orcad/runtime-environment-managed-tunnel', () => ({
 }))
 vi.mock('../../../../shared/remote-runtime/host-catalog/runtime-environments', async (actual) => ({
   ...(await actual<object>()),
-  getPreferredPairedRuntimeConnection: () => ({ endpoint: 'ws://127.0.0.1:1' })
+  getPreferredPairedRuntimeConnection: () => ({
+    endpoint: 'ws://127.0.0.1:1',
+    credential: { kind: 'token', deviceToken: 't' }
+  })
 }))
 vi.mock('../connections/runtime-environment-relay-host-link', () => ({
   openRelayHostLink: () => {}

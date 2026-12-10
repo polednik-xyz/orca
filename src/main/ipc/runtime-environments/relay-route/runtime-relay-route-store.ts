@@ -10,19 +10,22 @@ import {
   type KnownRuntimeEnvironment
 } from '../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { writeSecureJsonFileWithinLimit } from '../../../../shared/secure-storage/bounded-secure-json-file'
+import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 
 // Why a sidecar: shipped builds strip unknown fields from orca-environments.json on rewrite.
 const RELAY_ROUTES_FILE = 'orca-environment-relay-routes.json'
 const MAX_RELAY_ROUTES_FILE_BYTES = 256 * 1024
 
-const RuntimeRelayRouteSchema = z.object({
-  endpoint: MobileRelayEndpointSchema,
-  credential: z.object({
-    token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-    version: z.number().int().positive(),
-    expiresAt: z.number().int().nonnegative()
+const RuntimeRelayRouteSchema = lazyZodSchema(() =>
+  z.object({
+    endpoint: MobileRelayEndpointSchema,
+    credential: z.object({
+      token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+      version: z.number().int().positive(),
+      expiresAt: z.number().int().nonnegative()
+    })
   })
-})
+)
 
 export type RuntimeRelayRoute = z.infer<typeof RuntimeRelayRouteSchema>
 
@@ -33,15 +36,19 @@ export type RuntimeRelayRouteBinding = {
   hostPublicKeyB64: string
 }
 
-const StoredRouteSchema = RuntimeRelayRouteSchema.extend({
-  pairingRevision: z.number().finite(),
-  hostPublicKeyB64: z.string().min(1)
-})
+const StoredRouteSchema = lazyZodSchema(() =>
+  RuntimeRelayRouteSchema.extend({
+    pairingRevision: z.number().finite(),
+    hostPublicKeyB64: z.string().min(1)
+  })
+)
 
-const EnvelopeSchema = z.object({
-  version: z.literal(1),
-  routes: z.record(z.string(), z.unknown())
-})
+const EnvelopeSchema = lazyZodSchema(() =>
+  z.object({
+    version: z.literal(1),
+    routes: z.record(z.string(), z.unknown())
+  })
+)
 
 export function runtimeRelayRouteBinding(environment: {
   id: string
