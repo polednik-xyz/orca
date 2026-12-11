@@ -3,12 +3,8 @@ import {
   parsePairingCode
 } from '../../../../../shared/remote-runtime/pairing/pairing'
 import { runtimeRelayPairingTestSwitchOn } from '../../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
-import type { RelayDeviceBinding } from '../../../mobile-cloud-relay/pairing/relay-revoke-outbox'
-import {
-  pairingUnavailable,
-  type MobileRelayPairingProvider,
-  type PairingOfferUnavailable
-} from '../runtime-rpc-pairing-types'
+import { pairingUnavailable, type PairingOfferUnavailable } from '../runtime-rpc-pairing-types'
+import { mintRuntimeRelayInvite, type RuntimeRelayInviteHost } from './runtime-relay-invite'
 
 /**
  * Test-only, dev builds (runtime-relay-endpoint.ts): adds a Relay invite to a paired-desktop offer,
@@ -16,32 +12,20 @@ import {
  */
 export async function withTestRelayInvite<T extends { pairingUrl: string; deviceId: string }>(
   offer: T,
-  host: {
-    provider: () => Promise<MobileRelayPairingProvider | null>
-    bind: (deviceId: string, binding: RelayDeviceBinding) => Promise<boolean>
-    retain: (deviceId: string, binding: RelayDeviceBinding) => void
-  }
+  host: RuntimeRelayInviteHost
 ): Promise<T | PairingOfferUnavailable> {
   if (!runtimeRelayPairingTestSwitchOn()) {
     return offer
   }
-  const provider = await host.provider()
   const direct = parsePairingCode(offer.pairingUrl)
-  if (!provider || !direct) {
+  if (!direct) {
     return pairingUnavailable('relay_mint_failed', 'Orca Relay is not available on this host.')
   }
-  let minted: Awaited<ReturnType<MobileRelayPairingProvider['createPairingRelay']>>
-  try {
-    minted = await provider.createPairingRelay(offer.deviceId)
-  } catch {
-    return pairingUnavailable('relay_mint_failed', 'Could not create a Relay invite.')
+  const minted = await mintRuntimeRelayInvite(offer.deviceId, host)
+  if (minted.kind === 'failed') {
+    return pairingUnavailable('relay_mint_failed', minted.failure.message)
   }
-  const { relay, binding } = minted
-  if (!(await host.bind(offer.deviceId, binding))) {
-    host.retain(offer.deviceId, binding)
-    return pairingUnavailable('relay_mint_failed', 'Could not store the Relay binding.')
-  }
-  // Relay offers refuse the runtime scope until desktops pair over Relay; scopeless pairs one.
+  // The test pairing stays scopeless, as its Relay-only client expects.
   const { scope: _scope, ...rest } = direct
-  return { ...offer, pairingUrl: encodePairingOffer({ ...rest, relay }) }
+  return { ...offer, pairingUrl: encodePairingOffer({ ...rest, relay: minted.relay }) }
 }

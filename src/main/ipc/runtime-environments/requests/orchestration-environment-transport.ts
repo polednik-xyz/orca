@@ -17,6 +17,7 @@ import {
 } from '../../../../shared/remote-runtime/pairing/shared-host-keys'
 import { onRemoteRuntimeConnectionReady } from '../connections/runtime-environment-connection-ready'
 import { onRuntimeEnvironmentRemoved } from '../catalog/runtime-environment-removal-hooks'
+import { getRuntimeEnvironmentDialConnection } from '../relay-route/runtime-relay-route'
 
 /** Dials this host's paired servers for cross-server orchestration, and the hosts of agents shared
  *  with this computer, which take mail as paired servers do; host-free, so desktop and orcad share it. */
@@ -62,7 +63,8 @@ export function createOrchestrationEnvironmentTransport(): OrchestrationEnvironm
     call: async (selector, method, params, timeoutMs, envelope, expectedPairingRevision, send) => {
       if (send?.readyOnly) {
         const environment = await resolveEnvironment(registryRoot(), selector)
-        const connection = getPreferredPairedRuntimeConnection(environment)
+        // The cached connection a Relay-paired server holds is its bridge's, not the paired address.
+        const connection = getRuntimeEnvironmentDialConnection(registryRoot(), environment)
         const { isRemoteRuntimeConnectionReady } =
           await import('../connections/runtime-environment-request-connections')
         if (!isRemoteRuntimeConnectionReady(environment.id, connection)) {

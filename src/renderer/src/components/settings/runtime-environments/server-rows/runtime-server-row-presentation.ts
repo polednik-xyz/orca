@@ -39,6 +39,8 @@ export type RuntimeServerStatusInput = {
   managedNotRunning?: boolean
   /** An Update of a managed server from this row's menu is running. */
   managedUpdating?: boolean
+  /** Appended to Connected, e.g. "Orca Relay" or "Direct · LAN". */
+  routeLabel?: string | null
 }
 
 export function getRuntimeServerStatusIndicator(
@@ -99,7 +101,7 @@ export function getRuntimeServerStatusIndicator(
   const label = getRuntimeServerConnectionLabel(input.connectionState, t)
   switch (input.connectionState) {
     case 'connected':
-      return { label, tone: 'success' }
+      return { label: input.routeLabel ? `${label} · ${input.routeLabel}` : label, tone: 'success' }
     case 'checking':
       return { label, tone: 'muted', busy: true }
     case 'reconnecting':

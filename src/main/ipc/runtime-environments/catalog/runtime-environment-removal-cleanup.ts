@@ -2,6 +2,7 @@ import { desktopChatCreationHistory } from '../../../runtime/client/navigation/d
 import { revokeRemoteFilePreviewGrants } from '../../../media/preview-grant-registry'
 import { clearBrowserRoutePartitionStorageForEnvironment } from '../../../browser/routing/partitions/browser-route-partition-storage-runtime'
 import { retireBrowserRoutePartitionStorageForEnvironment } from '../../../browser/routing/partitions/browser-route-partition-storage-retirement'
+import { deleteRuntimeRelayRoute } from '../relay-route/runtime-relay-route-store'
 import {
   notifyRuntimeEnvironmentRemoved,
   runAfterRuntimeEnvironmentRemoval
@@ -35,6 +36,11 @@ export function retireRemovedRuntimeEnvironment(
 ): Promise<void> {
   if (userDataPath) {
     void desktopChatCreationHistory(userDataPath).removeEnvironment(environmentId)
+    try {
+      deleteRuntimeRelayRoute(userDataPath, environmentId)
+    } catch (error) {
+      console.warn('[runtime-environments] Relay route removal failed:', error)
+    }
   }
   // The one place every removal path passes once the store no longer holds the server.
   void runAfterRuntimeEnvironmentRemoval(environmentId)

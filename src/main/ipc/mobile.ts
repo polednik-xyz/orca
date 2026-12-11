@@ -13,6 +13,7 @@ import {
   requestMobilePairingOffer,
   requestRuntimePairingOffer
 } from '../runtime/rpc/server/pairing/pairing-offer-requests'
+import { createRuntimeRelayPairingUrl } from '../runtime/rpc/server/pairing/runtime-relay-share'
 import {
   getPairingNetworkInterfaces,
   type DefaultRouteInterfaceLookup,
@@ -159,6 +160,10 @@ export function registerMobileHandlers(
         expiresAt: offer.offerExpiresAt
       }
     }
+  )
+
+  ipc.handle('mobile:getRuntimeRelayPairingUrl', () =>
+    createRuntimeRelayPairingUrl(rpcServer, getDefaultRouteInterfaceNames)
   )
 
   ipc.handle('mobile:listDevices', () => {

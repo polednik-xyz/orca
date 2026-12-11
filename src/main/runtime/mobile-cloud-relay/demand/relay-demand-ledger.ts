@@ -1,4 +1,4 @@
-import { isTestRelayRuntimeDevice } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
+import { isRelayRuntimeDevice } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
 import type { DeviceRegistry } from '../../rpc/server/pairing/device-registry'
 import type { RelayDeviceBinding, RelayRevokeOutbox } from '../pairing/relay-revoke-outbox'
 
@@ -62,7 +62,7 @@ export class RelayDemandLedger {
     return [
       ...this.options.deviceRegistry
         .listDevices()
-        .filter((device) => device.scope === 'mobile' || isTestRelayRuntimeDevice(device)),
+        .filter((device) => device.scope === 'mobile' || isRelayRuntimeDevice(device)),
       ...(this.options.botShareDevices?.() ?? [])
     ]
   }

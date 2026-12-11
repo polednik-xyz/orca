@@ -28,6 +28,7 @@ import {
 import { shouldUseSharedControlEnvelope } from '../connections/runtime-environment-shared-control-envelope'
 import { sendEnvelopedOneShotCall } from './runtime-environment-runtime-pinned-send'
 import { resumeAfterIdleStop } from './runtime-environment-idle-stop-resume'
+import { getRuntimeEnvironmentDialConnection } from '../relay-route/runtime-relay-route'
 import { answerSharedHostFirst } from './runtime-environment-shared-hosts'
 import { prepareSharedHostOutboundParams } from '../shared-host-folder-scope'
 import { openRelayHostLink } from '../connections/runtime-environment-relay-host-link'
@@ -135,8 +136,8 @@ export async function callPairedRuntimeEnvironment(
                 }
               }
             }
-            const connection = getPreferredPairedRuntimeConnection(current)
-            endpoint = connection.endpoint
+            const connection = getRuntimeEnvironmentDialConnection(userDataPath, current)
+            endpoint = getPreferredPairedRuntimeConnection(current).endpoint
             return sendRemoteRuntimeRequestAbortable(
               connection,
               method,
@@ -167,9 +168,12 @@ export async function callPairedRuntimeEnvironment(
             return prepared.failure
           }
           const { environment: currentEnvironment, expected } = prepared
-          const pairedConnection = getPreferredPairedRuntimeConnection(currentEnvironment)
+          const pairedConnection = getRuntimeEnvironmentDialConnection(
+            userDataPath,
+            currentEnvironment
+          )
           openRelayHostLink(currentEnvironment.id, pairedConnection)
-          endpoint = pairedConnection.endpoint
+          endpoint = getPreferredPairedRuntimeConnection(currentEnvironment).endpoint
           const effectiveTimeoutMs = timeoutMs ?? DEFAULT_REMOTE_RUNTIME_TIMEOUT_MS
           const sharedControlEnvelope = shouldUseSharedControlEnvelope(method, rawParams, envelope)
           const call = {

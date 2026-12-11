@@ -2,6 +2,8 @@ import { watchRuntimeEnvironmentRegistry } from './runtime-environment-preferenc
 import { isKeptRuntimeHost, readKnownRuntimeHostIds } from './runtime-known-host-ids'
 import { onRuntimeEnvironmentTransportPublished } from '../connections/runtime-environment-transport-publication'
 import type * as TransportRetirement from '../connections/runtime-environment-transport-retirement'
+import type * as RelayRoute from '../relay-route/runtime-relay-route'
+import type * as RelayRouteStore from '../relay-route/runtime-relay-route-store'
 
 const FIRST_RETRY_MS = 1_000
 const MAX_RETRY_MS = 60_000
@@ -135,14 +137,27 @@ export function createRemovedRuntimeEnvironmentReconciler(
 /** Headless hosts register no Settings handlers, so this watch is how they hear a removal. */
 export function watchRemovedRuntimeEnvironmentTransports(userDataPath: string): () => void {
   let connections: typeof TransportRetirement | undefined
+  let relayRoute: typeof RelayRoute | undefined
+  let relayRouteStore: typeof RelayRouteStore | undefined
   const reconciler = createRemovedRuntimeEnvironmentReconciler({
     // Loaded only once the registry changes or a transport publishes, never at startup.
     load: async () => {
       connections ??= await import('../connections/runtime-environment-transport-retirement')
+      relayRoute ??= await import('../relay-route/runtime-relay-route')
+      relayRouteStore ??= await import('../relay-route/runtime-relay-route-store')
     },
     readKnown: () => readKnownRuntimeHostIds(userDataPath),
     listHeldIds: () => connections?.listRuntimeEnvironmentTransportIds() ?? [],
-    retire: (environmentId) => connections?.retireRemoteRuntimeTransports(environmentId)
+    retire: (environmentId) => {
+      connections?.retireRemoteRuntimeTransports(environmentId)
+      // `orca environment remove` skips the Settings cleanup, so its Relay route goes here too.
+      relayRoute?.disposeRuntimeEnvironmentRelayBridge(environmentId)
+      try {
+        relayRouteStore?.deleteRuntimeRelayRoute(userDataPath, environmentId)
+      } catch {
+        console.warn('[runtime-environments] Relay route removal failed.')
+      }
+    }
   })
   const stopWatch = watchRuntimeEnvironmentRegistry(
     userDataPath,

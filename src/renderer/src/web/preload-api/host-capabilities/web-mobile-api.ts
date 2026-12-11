@@ -90,6 +90,12 @@ export function createWebMobileApi(): Partial<PreloadApi> {
       repairWindowsFirewall: () => Promise.resolve({ ok: false, reason: 'unsupported' }),
       openWindowsNetworkSettings: () => Promise.resolve(false),
       getRuntimePairingUrl: () => Promise.resolve({ available: false }),
+      getRuntimeRelayPairingUrl: () =>
+        Promise.resolve({
+          available: false as const,
+          reason: 'unsupported',
+          guidance: 'Share this server from the Orca desktop app.'
+        }),
       listDevices,
       revokeDevice,
       listRuntimeAccessGrants: () => Promise.resolve({ grants: [] }),

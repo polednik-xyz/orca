@@ -1,7 +1,4 @@
-import {
-  isTestRelayRuntimeDevice,
-  runtimeRelayPairingTestSwitchOn
-} from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
+import { isRelayRuntimeDevice } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
 import type { RuntimeDeviceGrant } from '../callers/rpc-method-permission'
 import type { DeviceRegistry } from './pairing/device-registry'
 import type { BotShareDeviceStore } from './pairing/bot-share-device-store'
@@ -54,12 +51,13 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     return this.botShareDevices
   }
 
-  /** A device that signs in through Relay on its own: a phone, or a teammate's share device. */
+  /** A device that signs in through Relay on its own: a phone, a desktop paired with a Relay
+   *  invite, or a teammate's share device. */
   isRelayClientDevice(deviceId: string): boolean {
     const device = this.deviceRegistry?.getDevice(deviceId)
     return (
       device?.scope === 'mobile' ||
-      isTestRelayRuntimeDevice(device) ||
+      isRelayRuntimeDevice(device) ||
       (this.botShareDevices?.get(deviceId) ?? null) !== null
     )
   }
@@ -94,8 +92,8 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       this.deviceRegistry?.getMobilePairingConnectionMode(deviceId) !== 'local-only'
         ? phone
         : null) ??
-      // Test-only: a paired desktop takes a Relay binding in a dev build (runtime-relay-endpoint.ts).
-      (phone?.scope === 'runtime' && runtimeRelayPairingTestSwitchOn() ? phone : null)
+      // A paired desktop's grant takes one when its link is minted with a Relay invite.
+      (phone?.scope === 'runtime' ? phone : null)
     if (!current) {
       return false
     }
@@ -275,6 +273,16 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     const { endpoint, publicKeyB64, deviceRegistry } = prerequisites
     const deviceName = args.name ?? `CLI ${new Date().toLocaleDateString()}`
     const scope = args.scope ?? 'runtime'
+    // Rotation drops never-used runtime grants, so their Relay invites must not outlive them (mobile queues its own).
+    const rotatedRelayBindings =
+      args.rotate && scope === 'runtime'
+        ? deviceRegistry
+            .listPendingDevices(scope, args.createdByDeviceId)
+            .flatMap((d) => d.relayBinding ?? [])
+        : []
+    if (!rotatedRelayBindings.every((binding) => this.queueRelayDeviceRevoke(binding))) {
+      return pairingUnavailable('device_registry_unavailable', DEVICE_REGISTRY_UNAVAILABLE_GUIDANCE)
+    }
     let device: TokenDeviceEntry
     try {
       const argsList = [
@@ -294,6 +302,9 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     } catch (error) {
       console.error('[runtime] Failed to persist pairing credential:', error)
       return pairingUnavailable('device_registry_unavailable', DEVICE_REGISTRY_UNAVAILABLE_GUIDANCE)
+    }
+    if (rotatedRelayBindings.length > 0) {
+      this.mobileRelayPairingProvider?.onDemandStateChanged?.()
     }
     const pairingUrl = encodePairingOffer({
       v: PAIRING_OFFER_VERSION,

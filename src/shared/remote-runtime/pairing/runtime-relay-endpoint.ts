@@ -24,15 +24,11 @@ export function hostReadsTokenCapabilities(transport: 'direct' | 'relay'): boole
   return transport === 'direct' || runtimeRelayPairingTestSwitchOn()
 }
 
-/** Under the test switch, a paired desktop with a Relay binding reaches its host over Relay. */
-export function isTestRelayRuntimeDevice(
+/** A paired desktop whose grant was minted with a Relay invite ("Any network", `orca serve --relay`). */
+export function isRelayRuntimeDevice(
   device: { scope: string; relayBinding?: unknown } | null | undefined
 ): boolean {
-  return (
-    device?.scope === 'runtime' &&
-    device.relayBinding !== undefined &&
-    runtimeRelayPairingTestSwitchOn()
-  )
+  return device?.scope === 'runtime' && device.relayBinding !== undefined
 }
 
 const RuntimeRelayReachSchema = lazyZodSchema(() =>

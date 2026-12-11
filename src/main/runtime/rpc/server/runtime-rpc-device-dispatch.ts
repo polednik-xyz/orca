@@ -85,8 +85,10 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
     ws: WebSocket | undefined
   ): PairedDeviceContext {
     return {
+      // Hosts read no token capabilities over Relay, so a desktop paired over it declares them here.
       updateClientCapabilities:
-        authenticatedSocket && device.scope === 'mobile'
+        authenticatedSocket &&
+        (device.scope === 'mobile' || authenticatedSocket.transport.transport === 'relay')
           ? (next) => {
               authenticatedSocket.clientCapabilities =
                 effectiveStagedReplyCapabilities(next, device.parentDeviceId !== undefined) ?? next
