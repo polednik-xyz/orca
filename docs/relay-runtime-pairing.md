@@ -92,3 +92,10 @@ Dropped as not security-relevant: the cell-move, renewal and dropped-client inte
 - The route label (Relay or direct) updates only when status is published.
 - A successful Relay v2 authentication does not latch the host key, so the direct leg (`runtime-relay-direct-upstream.ts`) dials legacy framing until a direct v2 dial latches it. Why: a Relay-leg v2 auth doesn't prove that the direct listener speaks v2, and a wrong latch would turn later direct refusals into auth failures.
 - Serve does not rotate older pending runtime offers, so the direct link stays the same across restarts. A restart within the invite window may reuse the still-valid Relay grant.
+
+## Verification on Windows (Dec 2026)
+
+- `orca serve --relay` (dev build, isolated profile) prints the direct link and then `Relay unavailable: relay_cloud_unconfigured`. It never prints a direct-only link labelled as Relay.
+- In the app, Settings → Remote Orca Servers → Share → Any network shows "Orca Relay isn't available here" and keeps Create link disabled.
+- A real Relay mint needs Orca Cloud auth config, which dev builds don't carry, so pairing a second profile over a live Relay link was not run. The full Relay round trip is covered by `runtime-relay-route.integration.test.ts` against a local fake director and cell.
+- `check:changed` on Windows reports EBUSY for three upstream suites: `delegated-runtime-devices`, `runtime-one-link-relay-credentials` and `teammate-connectors`. Their assertions pass. The upstream unpair path (`settleRemovedPairedClient` → client-ask queue) opens `orchestration.db` on disk, and the harness can't delete the locked file. These files are unchanged from upstream.
