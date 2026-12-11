@@ -82,7 +82,10 @@ function readRawRoutes(userDataPath: string): Record<string, unknown> {
     routes = read ? EnvelopeSchema.parse(JSON.parse(read.buffer.toString('utf8'))).routes : {}
   } catch (error) {
     // Why: an unreadable file only costs the Relay fallback; the direct route still works.
-    console.warn('[runtime-relay-route] Ignoring unreadable Relay routes:', error)
+    // Name only: a JSON.parse message quotes file text, which holds resume tokens.
+    console.warn(
+      `[runtime-relay-route] Ignoring unreadable Relay routes (${error instanceof Error ? error.name : 'unknown'}).`
+    )
   }
   routesByPath.set(path, routes)
   return routes

@@ -21,7 +21,8 @@ export async function mintRuntimeRelayInvite(
   deviceId: string,
   host: RuntimeRelayInviteHost
 ): Promise<RuntimeRelayInvite> {
-  const provider = await host.provider()
+  // A provider that failed to install is unavailable, so callers still revoke the grant.
+  const provider = await host.provider().catch(() => null)
   if (!provider) {
     return {
       kind: 'failed',

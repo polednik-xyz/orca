@@ -8,6 +8,7 @@ const LAZY_MOBILE_CHANNELS = [
   'mobile:listNetworkInterfaces',
   'mobile:getPairingQR',
   'mobile:getRuntimePairingUrl',
+  'mobile:getRuntimeRelayPairingUrl',
   'mobile:listDevices',
   'mobile:listRuntimeAccessGrants',
   'mobile:revokeDevice',

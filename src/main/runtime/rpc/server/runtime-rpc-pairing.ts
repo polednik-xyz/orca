@@ -276,7 +276,9 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     // Rotation drops never-used runtime grants, so their Relay invites must not outlive them (mobile queues its own).
     const rotatedRelayBindings =
       args.rotate && scope === 'runtime'
-        ? deviceRegistry.listPendingDevices(scope).flatMap((d) => d.relayBinding ?? [])
+        ? deviceRegistry
+            .listPendingDevices(scope, args.createdByDeviceId)
+            .flatMap((d) => d.relayBinding ?? [])
         : []
     if (!rotatedRelayBindings.every((binding) => this.queueRelayDeviceRevoke(binding))) {
       return pairingUnavailable('device_registry_unavailable', DEVICE_REGISTRY_UNAVAILABLE_GUIDANCE)

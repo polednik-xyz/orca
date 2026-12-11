@@ -92,6 +92,8 @@ Dropped as not security-relevant: the cell-move, renewal and dropped-client inte
 - The route label (Relay or direct) updates only when status is published.
 - A successful Relay v2 authentication does not latch the host key, so the direct leg (`runtime-relay-direct-upstream.ts`) dials legacy framing until a direct v2 dial latches it. Why: a Relay-leg v2 auth doesn't prove that the direct listener speaks v2, and a wrong latch would turn later direct refusals into auth failures.
 - Serve does not rotate older pending runtime offers, so the direct link stays the same across restarts. A restart within the invite window may reuse the still-valid Relay grant.
+- The Relay director's stale `assignmentEpoch` check is gone. Upstream's `resolveRelayEndpoint` replaced our director code, and it doesn't compare epochs.
+- CLI `orca environment add` accepts a runtime Relay link, but it pairs over the direct endpoint only. It doesn't redeem the invite over Relay.
 
 ## Verification on Windows (Dec 2026)
 
