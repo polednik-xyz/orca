@@ -29,6 +29,7 @@ import { AntigravityChatAuthRows } from '../../../provider-accounts/AntigravityC
 import { useAntigravityChatSignInControls } from '../../../provider-accounts/use-antigravity-chat-sign-in'
 import { ChatUnavailableOnWindowsNote } from '../../../agent/launch-settings/AgentChatChoiceControls'
 import { structuredChatUnavailableOnPlatform } from '../../../../../../shared/agent-session/capabilities/structured-chat-platform-support'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../../../../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { useOnLaterChange } from './use-on-later-change'
 import { useAntigravityAccountRun } from './use-antigravity-account-run'
@@ -237,20 +238,22 @@ export function AntigravityAccountsSection({
   // A sign-in signs in the host's agy, not a WSL distro's; a hidden window reads once shown again.
   useOnLaterChange(chats && shown ? endedFlow : null, reread)
   useOnLaterChange(accountSwitchingEnabled ? 'on' : 'off', reread)
-  const description = windowsHost
-    ? t(
-        'accounts.antigravity.descriptionWindows',
-        "Chats and agy in the terminal share agy's Google accounts. Switching applies to the host default agy credential. Chats can sign in with a Gemini API key or gcloud instead."
-      )
-    : chats
+  // Saved accounts are off in the personal build, so no copy mentions switching.
+  const description =
+    windowsHost && !PERSONAL_BUILD_NO_AGY_CREDENTIALS
       ? t(
-          'accounts.antigravity.description',
-          "Chats and agy in the terminal share agy's Google accounts. Chats can sign in with a Gemini API key or gcloud instead."
+          'accounts.antigravity.descriptionWindows',
+          "Chats and agy in the terminal share agy's Google accounts. Switching applies to the host default agy credential. Chats can sign in with a Gemini API key or gcloud instead."
         )
-      : t(
-          'accounts.antigravity.terminalDescription',
-          "Uses agy's own saved accounts. Switching applies to new agy sessions."
-        )
+      : chats
+        ? t(
+            'accounts.antigravity.description',
+            "Chats and agy in the terminal share agy's Google accounts. Chats can sign in with a Gemini API key or gcloud instead."
+          )
+        : t(
+            'accounts.antigravity.terminalDescription',
+            "Uses agy's own saved accounts. Switching applies to new agy sessions."
+          )
 
   return (
     <div id={ACCOUNTS_SECTION_IDS.antigravity} className="scroll-mt-6 space-y-6">
@@ -281,31 +284,33 @@ export function AntigravityAccountsSection({
         }
       >
         {chatsHere ? <AntigravityChatAuthRows owner={owner} onSaved={reread} /> : null}
-        <AntigravityAgyAccountRows
-          state={state}
-          error={error}
-          busy={busy}
-          windowsHost={windowsHost}
-          run={(action, accountId) => void run(action, accountId)}
-          reorder={
-            reorderEnabled && (ownerKind === 'local' || remoteCanReorder)
-              ? (ids) => void run('Reorder', ids)
-              : undefined
-          }
-          rename={{
-            editingId: renameTarget?.id ?? null,
-            pendingIds: renamingAccountIds,
-            start: setRenameTarget,
-            save: (account, displayName) => {
-              setRenameTarget((current) => (current?.id === account.id ? null : current))
-              handleRename(account, displayName)
-            },
-            cancel: (account) =>
-              setRenameTarget((current) => (current?.id === account.id ? null : current))
-          }}
-          pause={chats ? pausedAccounts : undefined}
-          {...(signInControls ? { signIn: signInControls } : {})}
-        />
+        {PERSONAL_BUILD_NO_AGY_CREDENTIALS ? null : (
+          <AntigravityAgyAccountRows
+            state={state}
+            error={error}
+            busy={busy}
+            windowsHost={windowsHost}
+            run={(action, accountId) => void run(action, accountId)}
+            reorder={
+              reorderEnabled && (ownerKind === 'local' || remoteCanReorder)
+                ? (ids) => void run('Reorder', ids)
+                : undefined
+            }
+            rename={{
+              editingId: renameTarget?.id ?? null,
+              pendingIds: renamingAccountIds,
+              start: setRenameTarget,
+              save: (account, displayName) => {
+                setRenameTarget((current) => (current?.id === account.id ? null : current))
+                handleRename(account, displayName)
+              },
+              cancel: (account) =>
+                setRenameTarget((current) => (current?.id === account.id ? null : current))
+            }}
+            pause={chats ? pausedAccounts : undefined}
+            {...(signInControls ? { signIn: signInControls } : {})}
+          />
+        )}
         {chats ? (
           <AntigravityAgyCliRow
             owner={owner}
@@ -321,7 +326,7 @@ export function AntigravityAccountsSection({
           />
         ) : null}
         {/* A server's own setting applies there; this window passes its choice along. */}
-        {owner.kind === 'local' && runtime === 'host' ? (
+        {owner.kind === 'local' && runtime === 'host' && !PERSONAL_BUILD_NO_AGY_CREDENTIALS ? (
           <RunningSessionSwitchSetting
             copy={antigravityAccountSwitchCopy(t)}
             value={runningSessionsPolicy}

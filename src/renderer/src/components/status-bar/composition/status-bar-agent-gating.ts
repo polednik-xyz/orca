@@ -5,6 +5,7 @@ import type {
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { StatusBarItem } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { isProviderConfigured } from './status-bar-provider-visibility'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../../../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 // Hide missing CLI items and toggles after detection; unknown detection preserves them to avoid cold-start flicker.
 const CLI_GATED_ITEMS: ReadonlySet<StatusBarItem> = new Set([
@@ -38,6 +39,9 @@ export function isAntigravityStatusBarItemAvailable(
   antigravityTarget?: RateLimitRuntimeTarget,
   antigravityConfigured?: boolean
 ): boolean {
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS) {
+    return false
+  }
   return (
     antigravityConfigured === true ||
     antigravityTarget?.runtime === 'wsl' ||

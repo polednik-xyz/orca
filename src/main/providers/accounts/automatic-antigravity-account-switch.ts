@@ -52,6 +52,7 @@ import type {
   AutomaticAccountSwitchSkip,
   HostAutomaticAccountSwitchRequest
 } from './automatic-switch-adapter'
+import { PERSONAL_BUILD_NO_AGY_CREDENTIALS } from '../../../shared/agent-accounts/antigravity/personal-build-no-agy-credentials'
 
 export type { AutomaticAccountSwitchResult, HostAutomaticAccountSwitchRequest }
 type Runtime = Parameters<typeof applyAntigravityAccountSelection>[0]
@@ -69,7 +70,7 @@ export async function switchAntigravityAfterLimit(
   }
 ): Promise<AutomaticAccountSwitchResult | undefined> {
   const { cuts } = readAgySwitchCuts(input, deps.settings(), deps.now())
-  if (!cuts.length) {
+  if (PERSONAL_BUILD_NO_AGY_CREDENTIALS || !cuts.length) {
     return undefined
   }
   const service = deps.service ?? (await getAntigravityAccountService({ runtime: 'host' }))
