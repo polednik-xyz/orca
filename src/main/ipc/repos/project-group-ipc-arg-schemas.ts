@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { WorkspaceHookSettingsSchema } from '../../../shared/workspace-setup/hooks/workspace-hook-settings-schema'
 import { normalizeExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { sanitizeRepoIcon } from '../../../shared/repository/appearance/repo-icon'
 
 export const ProjectGroupCreateArgs = lazyZodSchema(() =>
   z.object({
@@ -24,6 +25,10 @@ export const ProjectGroupUpdateArgs = lazyZodSchema(() =>
       rootProjectOrder: z.number().finite().nullable().optional(),
       parentGroupId: z.string().min(1).nullable().optional(),
       color: z.string().nullable().optional(),
+      icon: z
+        .unknown()
+        .transform((value) => sanitizeRepoIcon(value))
+        .optional(),
       remoteMembers: z
         .array(
           z.object({

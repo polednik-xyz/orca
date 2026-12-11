@@ -1,5 +1,5 @@
 import React from 'react'
-import { Layers, RefreshCw } from 'lucide-react'
+import { Layers, Palette, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useAppStore } from '@/store'
@@ -95,6 +95,14 @@ export function ProjectGroupHeaderMenuContent({
       ) : null}
       <DropdownMenuItem onSelect={() => onRename(groupId, label, hostId)}>
         {t('auto.components.sidebar.WorktreeList.4d7b73658c', 'Rename group')}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onSelect={() =>
+          useAppStore.getState().openModal('project-group-appearance', { groupId, hostId })
+        }
+      >
+        <Palette className="size-3.5" />
+        {t('auto.components.sidebar.WorktreeList.customizeGroup', 'Icon and color…')}
       </DropdownMenuItem>
       {hostId ? (
         <ProjectGroupNestingMenuItems

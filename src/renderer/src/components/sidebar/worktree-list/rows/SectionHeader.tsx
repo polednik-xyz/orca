@@ -6,8 +6,6 @@ import React from 'react'
 import { ProjectHeaderHostLabel, ProjectHeaderHostTooltip } from './ProjectHeaderHostLabel'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { cn } from '@/lib/class-names'
-import { RepoIconGlyph } from '@/components/repo/repo-icon'
-import { RepoMark } from '@/components/repo/RepoMark'
 import { RepoForkIndicator } from '@/components/repo/repo-fork-indicator'
 
 import '@/store/project-groups/project-group-owner-routing'
@@ -24,6 +22,7 @@ import { translateWorkspaceStatusHeaderLabel } from '../../workspace-status/pres
 import { getStickyHeaderRowProps, type StickyPushRange } from '../viewport/virtual-rows'
 import { getSidebarHeaderVisual } from './header-visuals'
 import { resolveProjectGroupHeaderColor } from './project-header-color'
+import { SectionHeaderGlyph } from './section-header-glyph'
 import { ProjectHeaderActions } from './ProjectHeaderActions'
 import {
   getProjectGroupHeaderPaddingLeft,
@@ -327,18 +326,12 @@ export function renderWorktreeSectionHeaderRow(
                   repoHeaderColor ? 'text-muted-foreground' : headerVisual.tone
                 )}
               >
-                {row.repo && repoHeaderColor ? (
-                  // Same resolved mark as the workspace cards, so auto colors and clash boxes match.
-                  <RepoMark repo={row.repo} size="md" />
-                ) : row.repo ? (
-                  <RepoIconGlyph
-                    repoIcon={row.repo.repoIcon}
-                    className="size-4"
-                    iconClassName="size-3.5"
-                  />
-                ) : (
-                  <headerVisual.icon className="size-3" />
-                )}
+                <SectionHeaderGlyph
+                  row={row}
+                  repoColor={repoHeaderColor}
+                  isGroupHeader={projectGroupIdForHeader !== undefined}
+                  fallback={headerVisual.icon}
+                />
               </div>
             )}
 

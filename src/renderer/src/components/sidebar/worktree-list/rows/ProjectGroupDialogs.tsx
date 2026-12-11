@@ -4,6 +4,9 @@ import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { useTranslate } from '@/i18n/use-translate'
 import { findRepoForHost } from '@/store/repos/repo-host-identity'
 import type { AppState } from '@/store/types'
+import { useAppStore } from '@/store'
+import { EMPTY_PROJECT_GROUPS } from '../viewport/viewport-props'
+import { normalizeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { NewExternalWorktreesInboxActionState } from '../listing/new-external-worktrees-inbox-actions'
 import type { ProjectGroupDialogs } from './use-project-group-dialogs'
@@ -29,6 +32,14 @@ const LazyProjectGroupDeleteDialog = lazyWithRetry(
   { reloadKey: 'project-group-delete-dialog' }
 )
 
+const LazyProjectGroupAppearanceDialog = lazyWithRetry(
+  () =>
+    import('./ProjectGroupAppearanceDialog').then((module) => ({
+      default: module.ProjectGroupAppearanceDialog
+    })),
+  { reloadKey: 'project-group-appearance-dialog' }
+)
+
 export function SidebarWorktreeListDialogs({
   dialogs,
   repos,
@@ -49,10 +60,25 @@ export function SidebarWorktreeListDialogs({
   onOpenWorktreeVisibility: (repo: Repo) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const projectGroups = useAppStore((s) => s.projectGroups ?? EMPTY_PROJECT_GROUPS)
+  const appearanceOpen = useAppStore((s) => s.activeModal === 'project-group-appearance')
+  const modalData = useAppStore((s) => s.modalData)
+  const closeModal = useAppStore((s) => s.closeModal)
+  const appearanceTarget =
+    appearanceOpen && typeof modalData.groupId === 'string'
+      ? {
+          groupId: modalData.groupId,
+          hostId:
+            typeof modalData.hostId === 'string'
+              ? (normalizeExecutionHostId(modalData.hostId) ?? undefined)
+              : undefined
+        }
+      : null
   const { nameDialog, setNameDialog, deleteDialog, setDeleteDialog } = dialogs
   const hasOpenedNameDialog = useLatchedOpen(nameDialog !== null)
   const hasOpenedSuppressDialog = useLatchedOpen(suppressExternalWorktreeInboxRepoId !== null)
   const hasOpenedDeleteDialog = useLatchedOpen(deleteDialog !== null)
+  const hasOpenedAppearanceDialog = useLatchedOpen(appearanceOpen)
 
   return (
     <>
@@ -163,6 +189,19 @@ export function SidebarWorktreeListDialogs({
             }}
             onConfirm={dialogs.handleConfirmDeleteProjectGroup}
             unsavedTargets={dialogs.deleteUnsavedTargets}
+          />
+        </React.Suspense>
+      ) : null}
+      {hasOpenedAppearanceDialog ? (
+        <React.Suspense fallback={null}>
+          <LazyProjectGroupAppearanceDialog
+            target={appearanceTarget}
+            projectGroups={projectGroups}
+            onOpenChange={(open) => {
+              if (!open) {
+                closeModal()
+              }
+            }}
           />
         </React.Suspense>
       ) : null}
