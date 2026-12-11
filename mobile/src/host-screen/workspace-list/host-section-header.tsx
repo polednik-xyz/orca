@@ -1,19 +1,23 @@
 import { memo } from 'react'
 import { ActivityIndicator, View } from 'react-native'
-import { Pin } from 'lucide-react-native'
+import { FolderTree, Pin } from 'lucide-react-native'
 import { SectionHeader } from '../../components/list/ListGroup'
 import { MobileRepoIcon } from '../../components/icons/MobileRepoIcon'
+import { readMobileRepoIcon } from '../host-screen-reply-schema'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { Section } from '../../worktree/workspace-list/workspace-list-types'
 import type { RepoLook } from '../catalog/host-repo-looks'
 import { HostPendingCreationRow } from './host-pending-creation-row'
 import { projectGroupHeaderIndent } from '../../worktree/project-sections/project-group-indent'
+import { resolveRepoBadgeColor } from '../../../../src/shared/repository/appearance/repo-badge-color'
 
 // Takes the header's own fields, not the section, so a poll that rebuilds sections skips unchanged headers.
 export const HostSectionHeader = memo(function HostSectionHeader(props: {
   title: string
   icon: Section['icon']
   isProjectGroup: boolean | undefined
+  projectGroupIcon: unknown
+  projectGroupColor: string | undefined
   projectGroupDepth: number | undefined
   pendingCreations: Section['pendingCreations']
   collapseKey: string
@@ -31,12 +35,19 @@ export const HostSectionHeader = memo(function HostSectionHeader(props: {
   if (!props.title) {
     return pendingCreations ? <>{pendingCreations}</> : null
   }
-  // A repo's own icon is the section's only repo colour once its rows hide the repo; a project
-  // group (a folder of repos) has none.
+  // Desktop strips uploaded data-URL icons from the phone feed, so those fall back to the folder glyph.
+  const groupIcon = props.isProjectGroup ? readMobileRepoIcon(props.projectGroupIcon) : null
+  const groupColor = props.projectGroupColor
+    ? resolveRepoBadgeColor(props.projectGroupColor)
+    : colors.textPrimary
   const icon =
     props.icon === 'pin' ? (
       <Pin size={12} color={colors.textMuted} />
-    ) : props.groupByRepo && !props.isProjectGroup ? (
+    ) : props.groupByRepo && props.isProjectGroup && groupIcon ? (
+      <MobileRepoIcon repoIcon={groupIcon} size={14} color={groupColor} />
+    ) : props.groupByRepo && props.isProjectGroup ? (
+      <FolderTree size={12} color={groupColor} />
+    ) : props.groupByRepo ? (
       <MobileRepoIcon
         repoIcon={props.repoLook?.icon ?? null}
         size={14}

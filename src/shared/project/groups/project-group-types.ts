@@ -1,4 +1,5 @@
 import type { RepoHookSettings } from '../../workspace-setup/orca-yaml-hook-types'
+import type { RepoIcon } from '../../repository/appearance/repo-icon'
 export type ProjectGroupCreatedFrom = 'manual' | 'folder-scan' | 'migration'
 
 export type ProjectGroup = {
@@ -12,17 +13,25 @@ export type ProjectGroup = {
   executionHostId?: string | null
   parentGroupId: string | null
   createdFrom: ProjectGroupCreatedFrom
+  /** Projects from other computers placed here by this client; never written to their host. */
+  remoteMembers?: ProjectGroupRemoteMember[]
   tabOrder: number
   rootProjectOrder?: number
   isCollapsed: boolean
   color: string | null
+  icon?: RepoIcon | null
   createdAt: number
   updatedAt: number
 }
 
+export type ProjectGroupRemoteMember = { hostId: string; projectId: string; order?: number }
+
 export type ProjectGroupUpdate = Partial<
-  Pick<ProjectGroup, 'name' | 'isCollapsed' | 'tabOrder' | 'color' | 'hookSettings'>
-> & { rootProjectOrder?: number | null }
+  Pick<
+    ProjectGroup,
+    'name' | 'isCollapsed' | 'tabOrder' | 'color' | 'icon' | 'hookSettings' | 'remoteMembers'
+  >
+> & { rootProjectOrder?: number | null; parentGroupId?: string | null }
 
 export type ProjectGroupMutation = { groupId: string; updates: ProjectGroupUpdate }
 

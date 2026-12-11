@@ -15,6 +15,7 @@ import {
   requiredString
 } from '../rpc-param-primitives'
 import { createRepoUpdateSchema } from './repo-update-params'
+import { sanitizeRepoIcon } from '../../repository/appearance/repo-icon'
 import { RepoSelector, RepoWithHost } from '../github/github-repo-target-params'
 
 export const RepoPath = lazyZodSchema(() =>
@@ -131,7 +132,12 @@ export const ProjectGroupUpdate = lazyZodSchema(() =>
       isCollapsed: z.boolean().optional(),
       tabOrder: OptionalFiniteNumber,
       rootProjectOrder: z.number().finite().nullable().optional(),
-      color: OptionalString.nullable().optional()
+      parentGroupId: z.string().min(1).nullable().optional(),
+      color: OptionalString.nullable().optional(),
+      icon: z
+        .unknown()
+        .transform((value) => sanitizeRepoIcon(value))
+        .optional()
     })
   })
 )

@@ -6,8 +6,6 @@ import React from 'react'
 import { ProjectHeaderHostLabel, ProjectHeaderHostTooltip } from './ProjectHeaderHostLabel'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { cn } from '@/lib/class-names'
-import { RepoIconGlyph } from '@/components/repo/repo-icon'
-import { RepoMark } from '@/components/repo/RepoMark'
 import { RepoForkIndicator } from '@/components/repo/repo-fork-indicator'
 
 import '@/store/project-groups/project-group-owner-routing'
@@ -24,6 +22,7 @@ import { translateWorkspaceStatusHeaderLabel } from '../../workspace-status/pres
 import { getStickyHeaderRowProps, type StickyPushRange } from '../viewport/virtual-rows'
 import { getSidebarHeaderVisual } from './header-visuals'
 import { resolveProjectGroupHeaderColor } from './project-header-color'
+import { SectionHeaderGlyph } from './section-header-glyph'
 import { ProjectHeaderActions } from './ProjectHeaderActions'
 import {
   getProjectGroupHeaderPaddingLeft,
@@ -112,25 +111,26 @@ export function renderWorktreeSectionHeaderRow(
       ))
     : undefined
   const isDraggableRepoHeader = Boolean(
-    headerDrag.canReorderRepoHeaders &&
     projectIdForHeader &&
     repoHeaderBucketKey &&
-    (rootProjectHeaderCount !== undefined
-      ? rootProjectHeaderCount > 1
-      : (headerDrag.sidebarRepoHeaderIdsByBucket.get(repoHeaderBucketKey)?.length ?? 0) > 1)
+    // Why: whenever groups exist, a project can be dragged into, out of or between them.
+    (headerDrag.canReorderProjectGroupHeaders ||
+      (headerDrag.canReorderRepoHeaders &&
+        (rootProjectHeaderCount !== undefined
+          ? rootProjectHeaderCount > 1
+          : (headerDrag.sidebarRepoHeaderIdsByBucket.get(repoHeaderBucketKey)?.length ?? 0) > 1)))
   )
+  // Why: with nesting a lone group can still move into another group, so any group header drags.
   const isDraggableProjectGroupHeader = Boolean(
     headerDrag.canReorderProjectGroupHeaders &&
     projectGroupDragIdForHeader &&
-    projectGroupHeaderBucketKey &&
-    (rootProjectHeaderCount !== undefined
-      ? rootProjectHeaderCount > 1
-      : (headerDrag.sidebarProjectGroupHeaderIdsByBucket.get(projectGroupHeaderBucketKey)?.length ??
-          0) > 1)
+    projectGroupHeaderBucketKey
   )
   const isDraggingThis =
-    headerDrag.canReorderRepoHeaders &&
-    headerDrag.repoDrag.state.draggingRepoId === projectIdForHeader
+    isDraggableRepoHeader && headerDrag.repoDrag.state.draggingRepoId === projectIdForHeader
+  const isGroupDropTarget =
+    headerDrag.repoDrag.state.dropTargetGroupId === projectGroupIdForHeader ||
+    (headerDrag.projectGroupDrag.state.dropTargetGroupId ?? null) === projectGroupIdForHeader
   const isDraggingThisProjectGroup =
     headerDrag.canReorderProjectGroupHeaders &&
     headerDrag.projectGroupDrag.state.draggingGroupId === projectGroupDragIdForHeader
@@ -247,8 +247,8 @@ export function renderWorktreeSectionHeaderRow(
               'rounded-md bg-worktree-sidebar-accent ring-1 ring-worktree-sidebar-ring/50',
             (isDraggingThis || isDraggingThisProjectGroup) &&
               'bg-accent/80 ring-1 ring-ring/40 shadow-md rounded-md scale-[1.01]',
-            headerWorkspaceStatus &&
-              ctx.dragOverStatus === headerWorkspaceStatus &&
+            (isGroupDropTarget ||
+              (headerWorkspaceStatus && ctx.dragOverStatus === headerWorkspaceStatus)) &&
               'rounded-md bg-worktree-sidebar-accent ring-1 ring-worktree-sidebar-ring/40',
             isPinnedHeader &&
               ctx.pinDragOver &&
@@ -326,18 +326,12 @@ export function renderWorktreeSectionHeaderRow(
                   repoHeaderColor ? 'text-muted-foreground' : headerVisual.tone
                 )}
               >
-                {row.repo && repoHeaderColor ? (
-                  // Same resolved mark as the workspace cards, so auto colors and clash boxes match.
-                  <RepoMark repo={row.repo} size="md" />
-                ) : row.repo ? (
-                  <RepoIconGlyph
-                    repoIcon={row.repo.repoIcon}
-                    className="size-4"
-                    iconClassName="size-3.5"
-                  />
-                ) : (
-                  <headerVisual.icon className="size-3" />
-                )}
+                <SectionHeaderGlyph
+                  row={row}
+                  repoColor={repoHeaderColor}
+                  isGroupHeader={projectGroupIdForHeader !== undefined}
+                  fallback={headerVisual.icon}
+                />
               </div>
             )}
 
@@ -371,8 +365,10 @@ export function renderWorktreeSectionHeaderRow(
                   hostId={projectGroupHostIdForHeader}
                   label={label}
                   projectGroup={folderBackedProjectGroup}
+                  projectGroups={ctx.projectGroups}
                   onRefreshProjectGroup={ctx.onRefreshProjectGroup}
                   onRename={ctx.onRenameProjectGroup}
+                  onCreateSubgroup={ctx.onCreateProjectSubgroup}
                   onDelete={ctx.onDeleteProjectGroup}
                 />
               ) : null}
