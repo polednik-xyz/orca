@@ -5,6 +5,9 @@ export class FakeChild extends EventEmitter {
   readonly sent: unknown[] = []
   readonly stderr = Object.assign(new EventEmitter(), { setEncoding: () => undefined })
   killed = false
+  pid: number | undefined
+  exitCode: number | null = null
+  signalCode: NodeJS.Signals | null = null
 
   send(message: unknown, callback?: (error: Error | null) => void): boolean {
     this.sent.push(message)
