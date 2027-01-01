@@ -15,6 +15,14 @@ vi.mock('node:os', async (importOriginal) => ({
 const NORMAL = constants.priority.PRIORITY_NORMAL
 const LOW = constants.priority.PRIORITY_BELOW_NORMAL
 
+function lastSentId(child: FakeChild): number {
+  const sent = child.sent.at(-1)
+  if (typeof sent === 'object' && sent && 'id' in sent && typeof sent.id === 'number') {
+    return sent.id
+  }
+  throw new Error('The child has not been sent a request.')
+}
+
 describe('session scanner priority while someone waits', () => {
   const children: FakeChild[] = []
   let client: AiVaultScannerServiceClient
@@ -56,8 +64,7 @@ describe('session scanner priority while someone waits', () => {
       )
       .catch(() => undefined)
     await vi.advanceTimersByTimeAsync(0)
-    const sent = children.at(-1)!.sent.at(-1)
-    return { id: (sent as { id: number }).id, done }
+    return { id: lastSentId(children.at(-1)!), done }
   }
 
   function answer(id: number, type: 'result' | 'error'): void {
@@ -114,11 +121,11 @@ describe('session scanner priority while someone waits', () => {
       request: { query: 'token' }
     })
     await vi.advanceTimersByTimeAsync(1_000)
-    const second = children[1]!.sent.at(-1) as { id: number }
+    const secondId = lastSentId(children[1]!)
 
     expect(children).toHaveLength(2)
     expect(priorities.get(41)).toBe(NORMAL)
-    answer(second.id, 'result')
+    answer(secondId, 'result')
     await done
     expect(priorities.get(41)).toBe(LOW)
   })
