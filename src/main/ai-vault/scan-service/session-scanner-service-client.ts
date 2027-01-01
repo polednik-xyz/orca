@@ -14,14 +14,14 @@ import {
   AiVaultServiceSessionSearchHold
 } from './session-scanner-service-idle-policy'
 import * as lifecycle from './session-scanner-service-child-lifecycle'
+import { AiVaultServiceLanes } from './session-scanner-service-priority'
 
 export class AiVaultScannerServiceClient {
   private child: ChildProcess | null = null
   private readyWaiter: state.AiVaultServiceReadyWaiter | null = null
-  private readonly active = new Map<
-    state.AiVaultServicePendingCall['lane'],
-    state.AiVaultServicePendingCall
-  >()
+  private readonly active = new AiVaultServiceLanes<state.AiVaultServicePendingCall>(
+    () => this.child
+  )
   private readonly queue: state.AiVaultServicePendingCall[] = []
   private readonly invalidations = new state.AiVaultServiceInvalidations()
   private readonly deferredInvalidations = new AiVaultServiceDeferredInvalidations()
@@ -206,6 +206,7 @@ export class AiVaultScannerServiceClient {
         onCreated: (child, waiter) => {
           this.child = child
           this.readyWaiter = waiter
+          this.active.syncPriority()
         },
         onMessage: (message) => this.onMessage(message),
         onFault: (error) => this.onFault(error)
